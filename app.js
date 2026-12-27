@@ -960,7 +960,7 @@
     });
 
     $('copy-apps-script-hint-btn').addEventListener('click', () => {
-      const txt = 'Backend Excel: /home/antigravity/royale-group-scanner/backend/Royale_Group_Samalkha_Backend.xlsx\nApps Script: /home/antigravity/royale-group-scanner/backend/Code.gs';
+      const txt = 'Catalog CSV: /Users/user/Downloads/royale-group-deploy/backend/Royale_Group_Samalkha_Catalog.csv\nApps Script: /Users/user/Downloads/royale-group-deploy/backend/Code.gs';
       navigator.clipboard?.writeText(txt).then(() => showToast('Backend file paths copied'));
     });
 
