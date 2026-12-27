@@ -11,6 +11,7 @@
  * 4. Copy the Web App URL (ends with /exec) and paste it into the website's "Sheet Sync" tab.
  */
 
+var DEFAULT_SPREADSHEET_ID = '1r6iFwQhkNKn_WFykcE4L4N8hb-fI-ugAPY7y7gTTdA0';
 var PREFERRED_TABS = ['Scanner_Catalog', 'Products', 'Catalog', 'Sheet1'];
 
 function jsonResponse(obj, callbackName) {
@@ -83,7 +84,7 @@ function doGet(e) {
   var callback = params.callback || '';
 
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(DEFAULT_SPREADSHEET_ID);
     var sheet = getCatalogSheet(ss);
     var values = sheet.getDataRange().getValues();
     if (!values || values.length < 2) {
