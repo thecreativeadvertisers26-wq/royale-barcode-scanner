@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Royale Group — Furniture Barcode Scanner</title>
+  <meta name="description" content="Scan permanent furniture barcodes and QR labels for Royale Group Samalkha to view live selling price, buying price, stock, and product photos synced directly with Google Sheets." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23171614'/%3E%3Cpath d='M6 22V10l5 5 5-7 5 7 5-5v12H6z' fill='none' stroke='%23E2BE74' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="#scanner" id="brand-home-link">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M4 18V7.5L8.5 12L12 5L15.5 12L20 7.5V18H4Z" stroke="#E2BE74" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M4 20.5H20" stroke="#E2BE74" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">ROYALE GROUP</span>
+          <span class="brand-sub">Samalkha · Barcode Scanner</span>
+        </div>
+      </a>
+
+      <div class="header-right">
+        <button type="button" class="sync-badge" id="sync-status-btn" title="Check or configure Google Sheet live sync">
+          <span class="sync-dot"></span>
+          <span id="sync-status-text">Local Catalog</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="nav-bar" aria-label="Main navigation">
+      <button type="button" class="nav-tab active" data-tab="scanner" id="tab-btn-scanner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+        Scanner
+      </button>
+      <button type="button" class="nav-tab" data-tab="catalog" id="tab-btn-catalog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        Catalog &amp; Stickers
+        <span class="nav-count" id="catalog-count-badge">267</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="sync" id="tab-btn-sync">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.66 0 3-4 3-9s-1.34-9-3-9m0 18c-1.66 0-3-4-3-9s1.34-9 3-9"/></svg>
+        Sheet Sync
+      </button>
+    </nav>
+  </header>
+
+  <main class="app-main">
+    <!-- TAB 1: SCANNER -->
+    <section class="tab-panel active" id="panel-scanner" aria-label="Barcode scanner">
+      <div class="scanner-grid">
+        <!-- Camera & Manual Scanner Card -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h1 class="card-title">Scan Product</h1>
+              <p class="card-desc">Camera barcode/QR scan, USB scanner, or code lookup — synced live with Google Sheet.</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-subtle" id="refresh-sheet-btn" title="Refresh prices from sheet">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              Sync
+            </button>
+          </div>
+
+          <div class="viewfinder-wrap">
+            <div class="viewfinder" id="viewfinder-box">
+              <div id="qr-reader"></div>
+              <div class="viewfinder-idle" id="viewfinder-idle">
+                <div class="reticle-icon">
+                  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+                    <path d="M7 9v6M10 9v6M14 9v6M17 9v6"/>
+                  </svg>
+                </div>
+                <h3>Ready to scan</h3>
+                <p>Tap <strong>Start Camera</strong> to scan any Royale Group barcode or QR sticker directly from this website.</p>
+              </div>
+              <div class="scan-overlay" id="scan-overlay">
+                <div class="scan-frame"><div class="scan-laser"></div></div>
+              </div>
+            </div>
+
+            <div class="scanner-controls">
+              <button type="button" class="btn btn-gold" id="start-cam-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                Start Camera
+              </button>
+              <button type="button" class="btn" id="stop-cam-btn" style="display:none;">Stop Camera</button>
+              <button type="button" class="btn" id="flip-cam-btn" style="display:none;" title="Switch front/back camera">Flip</button>
+              <label class="btn" for="scan-file-input" id="scan-file-label">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                Scan Photo
+              </label>
+              <input type="file" id="scan-file-input" accept="image/*" class="sr-only" />
+            </div>
+
+            <div class="scanner-error" id="scanner-error" role="alert"></div>
+          </div>
+
+          <div class="manual-box">
+            <div class="manual-label">
+              <label for="manual-code-input">Barcode / Code Lookup</label>
+              <span>USB scanner ready (Enter)</span>
+            </div>
+            <div class="input-row">
+              <input type="text" id="manual-code-input" class="text-input" placeholder="e.g. RG-BED-001 or search sofa..." autocomplete="off" />
+              <button type="button" class="btn btn-primary" id="manual-lookup-btn">Find</button>
+              <div class="autocomplete" id="manual-autocomplete"></div>
+            </div>
+            <div class="recent-chips" id="recent-chips"></div>
+          </div>
+        </div>
+
+        <!-- Product Price Result Card -->
+        <div class="card result-card" id="result-card">
+          <div class="result-empty" id="result-empty">
+            <div class="empty-emblem">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                <line x1="7" y1="7" x2="7.01" y2="7"/>
+              </svg>
+            </div>
+            <h3>Waiting for a scan</h3>
+            <p>Once scanned, the product photo, permanent code, Selling Price, and Buying Price appear here instantly.</p>
+          </div>
+          <div id="result-content" style="display:none;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CATALOG & STICKERS -->
+    <section class="tab-panel" id="panel-catalog" aria-label="Product catalog and printable stickers">
+      <div class="catalog-toolbar">
+        <div class="toolbar-top">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="catalog-search" class="text-input" placeholder="Search by code, sofa, bed, table, planter..." />
+          </div>
+          <select id="status-filter" class="select-input" aria-label="Filter by availability">
+            <option value="all">All Status</option>
+            <option value="available">Available</option>
+            <option value="sold">Sold</option>
+          </select>
+          <button type="button" class="btn btn-sm" id="select-visible-btn">Select All Shown</button>
+          <button type="button" class="btn btn-sm btn-gold" id="open-sticker-modal-btn">
+            Print Stickers (<span id="top-selected-count">0</span>)
+          </button>
+        </div>
+        <div class="cat-pills" id="category-pills"></div>
+      </div>
+
+      <div class="product-grid" id="product-grid"></div>
+
+      <div class="sticker-bar" id="sticker-bar">
+        <div class="sticker-bar-info"><span id="bar-selected-count">0</span> product sticker(s) selected</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="clear-selection-btn" style="background:transparent;color:#fff;border-color:rgba(255,255,255,0.28);">Clear</button>
+          <button type="button" class="btn btn-sm btn-gold" id="bar-print-btn">Preview &amp; Print Stickers</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SHEET SYNC -->
+    <section class="tab-panel" id="panel-sync" aria-label="Google Sheet live sync settings">
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Google Sheet Live Sync</h2>
+              <p class="card-desc">Connect your new backend Google Sheet so every price edit shows immediately on scan.</p>
+            </div>
+          </div>
+          <div class="settings-body">
+            <div class="field-group">
+              <label class="field-label" for="script-url-input">Google Apps Script Web App URL</label>
+              <input type="url" id="script-url-input" class="text-input" placeholder="https://script.google.com/macros/s/.../exec" />
+              <span class="field-hint">Works live with zero login. Anyone with the link can scan and get real-time Selling &amp; Buying prices.</span>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" id="save-sync-url-btn">Save &amp; Sync Now</button>
+              <button type="button" class="btn" id="disconnect-sync-btn">Use Local Catalog</button>
+            </div>
+
+            <div id="sync-feedback" style="font-size:0.83rem;color:var(--ink-soft);"></div>
+
+            <div id="share-link-section" style="display:none;margin-top:4px;" class="field-group">
+              <span class="field-label">Shareable Staff Link (Pre-connected)</span>
+              <div class="share-box" id="share-link-box"></div>
+              <button type="button" class="btn btn-sm" id="copy-share-link-btn" style="align-self:flex-start;">Copy Staff Link</button>
+            </div>
+
+            <div style="border-top:1px solid var(--border);padding-top:16px;" class="field-group">
+              <label class="field-label" for="pin-input">Optional Buying Price PIN (4 digits)</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="password" inputmode="numeric" maxlength="4" id="pin-input" class="text-input" style="max-width:150px;" placeholder="e.g. 1234" />
+                <button type="button" class="btn btn-sm" id="save-pin-btn">Save PIN</button>
+                <button type="button" class="btn btn-sm btn-subtle" id="clear-pin-btn">Remove PIN</button>
+              </div>
+              <span class="field-hint">Keep Buying Price hidden from customers unless someone taps the eye icon and enters this PIN.</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Quick Setup Steps</h2>
+              <p class="card-desc">Your new Samalkha backend sheet is ready with 267 permanent unique codes.</p>
+            </div>
+          </div>
+          <div class="settings-body">
+            <ol class="step-list">
+              <li class="step-item"><span class="step-num">1</span><span>Upload <strong>backend/Royale_Group_Samalkha_Backend.xlsx</strong> to Google Drive and open it as a <strong>Google Sheet</strong> (includes photos &amp; permanent codes).</span></li>
+              <li class="step-item"><span class="step-num">2</span><span>Fill <strong>Buying Price</strong> (Col H) and <strong>Selling Price</strong> (Col I). Leave Col A (<strong>Unique Code</strong>) untouched so barcodes never change.</span></li>
+              <li class="step-item"><span class="step-num">3</span><span>Open <strong>Extensions → Apps Script</strong>, paste <strong>backend/Code.gs</strong>, and click <strong>Deploy → New deployment → Web app</strong> (Access: <em>Anyone</em>).</span></li>
+              <li class="step-item"><span class="step-num">4</span><span>Paste that Web App URL on the left and click <strong>Save &amp; Sync Now</strong>. Print stickers once — prices update forever from the sheet.</span></li>
+            </ol>
+            <button type="button" class="btn btn-gold" id="copy-apps-script-hint-btn">Copy Backend File Paths</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sticker Print Modal -->
+  <div class="modal-backdrop" id="sticker-modal" role="dialog" aria-modal="true" aria-labelledby="sticker-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="sticker-modal-title">Printable Permanent Stickers</h2>
+        <button type="button" class="btn btn-sm" id="close-sticker-modal-btn">Close</button>
+      </div>
+      <div class="modal-controls">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="sticker-type-select" class="select-input" aria-label="Sticker code type">
+            <option value="qr" selected>QR Code (Phone Camera Instant Scan)</option>
+            <option value="both">QR Code + Barcode</option>
+            <option value="barcode">Barcode Only (USB Laser Scanner)</option>
+          </select>
+          <select id="sticker-layout-select" class="select-input" aria-label="Sticker print layout">
+            <option value="a4">A4 Sheet (3 per row)</option>
+            <option value="thermal">Thermal Roll (50mm × 30mm)</option>
+          </select>
+        </div>
+        <button type="button" class="btn btn-primary" id="print-stickers-now-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Print Now
+        </button>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0 0 14px;font-size:0.8rem;color:var(--ink-muted);">Stickers intentionally show only the permanent code &amp; product name — <strong>no price</strong> — so updating prices in Google Sheets never requires reprinting.</p>
+        <div class="sticker-preview-grid" id="sticker-preview-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN Modal -->
+  <div class="modal-backdrop" id="pin-modal" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 id="pin-modal-title">Enter Buying Price PIN</h2>
+        <button type="button" class="btn btn-sm" id="close-pin-modal-btn">Cancel</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <input type="password" inputmode="numeric" maxlength="4" id="pin-unlock-input" class="text-input" placeholder="4-digit PIN" />
+        <div id="pin-error" style="font-size:0.8rem;color:var(--red-ink);display:none;">Incorrect PIN. Please try again.</div>
+        <button type="button" class="btn btn-primary" id="pin-unlock-btn">Unlock Buying Price</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox -->
+  <div class="modal-backdrop" id="lightbox-modal" role="dialog" aria-modal="true" aria-label="Product photo preview">
+    <img id="lightbox-img" class="lightbox-img" alt="Product full preview" />
+  </div>
+
+  <!-- Dedicated Print Container -->
+  <div id="print-area"></div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Libraries -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="data/products.js"></script>
+  <script src="data/thumbnails.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
