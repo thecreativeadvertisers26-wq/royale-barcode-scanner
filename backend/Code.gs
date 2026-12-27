@@ -1,14 +1,12 @@
 /**
  * ROYALE GROUP — Furniture Barcode Scanner Google Sheets Backend (Apps Script)
  *
- * Setup:
- * 1. Open your Google Sheet (with your product catalog tab, e.g. "Products" or "Scanner_Catalog",
- *    or import backend/Royale_Group_Samalkha_Catalog.csv into a sheet).
- * 2. Go to Extensions -> Apps Script, paste this entire file, and Save.
- * 3. Click Deploy -> New deployment -> Web app:
- *    - Execute as: Me
- *    - Who has access: Anyone
- * 4. Copy the Web App URL (ends with /exec) and paste it into the website's "Sheet Sync" tab.
+ * Features:
+ * - Reads live rows from "Scanner_Catalog" (or "Products" / active sheet).
+ * - If you delete a row in Google Sheet, it is immediately removed from the API response.
+ * - If you add a new product row without a Unique Code, Code.gs automatically generates
+ *   a permanent Unique Code (e.g. RG-NEW-001) and writes it into Column A so the website
+ *   generates its QR code automatically.
  */
 
 var DEFAULT_SPREADSHEET_ID = '1r6iFwQhkNKn_WFykcE4L4N8hb-fI-ugAPY7y7gTTdA0';
@@ -29,11 +27,11 @@ function jsonResponse(obj, callbackName) {
 function getCatalogSheet(ss) {
   for (var i = 0; i < PREFERRED_TABS.length; i++) {
     var sheet = ss.getSheetByName(PREFERRED_TABS[i]);
-    if (sheet && sheet.getLastRow() >= 2) return sheet;
+    if (sheet && sheet.getLastRow() >= 1) return sheet;
   }
   var sheets = ss.getSheets();
   for (var j = 0; j < sheets.length; j++) {
-    if (sheets[j].getLastRow() >= 2) return sheets[j];
+    if (sheets[j].getLastRow() >= 1) return sheets[j];
   }
   return ss.getActiveSheet();
 }
@@ -51,17 +49,34 @@ function buildColumnMap(headers) {
   return map;
 }
 
-function pick(row, colMap, aliases, fallbackIdx) {
+function findColIndex(colMap, aliases, fallbackIdx) {
   for (var i = 0; i < aliases.length; i++) {
-    var idx = colMap[aliases[i]];
-    if (idx !== undefined && idx < row.length) return row[idx];
+    if (colMap[aliases[i]] !== undefined) return colMap[aliases[i]];
   }
-  if (fallbackIdx !== undefined && fallbackIdx < row.length) return row[fallbackIdx];
+  return fallbackIdx;
+}
+
+function pick(row, colMap, aliases, fallbackIdx) {
+  var idx = findColIndex(colMap, aliases, fallbackIdx);
+  if (idx !== undefined && idx < row.length) return row[idx];
   return '';
 }
 
-function rowToProduct(row, colMap) {
-  var code = String(pick(row, colMap, ['unique_code', 'code', 'sku', 'product_code', 'item_code'], 0) || '').trim().toUpperCase();
+function generateNextCode(existingCodes) {
+  var n = 1;
+  while (true) {
+    var padded = ('000' + n).slice(-3);
+    var candidate = 'RG-NEW-' + padded;
+    if (!existingCodes[candidate]) {
+      existingCodes[candidate] = true;
+      return candidate;
+    }
+    n++;
+  }
+}
+
+function rowToProduct(row, colMap, forcedCode) {
+  var code = forcedCode || String(pick(row, colMap, ['unique_code', 'code', 'sku', 'product_code', 'item_code'], 0) || '').trim().toUpperCase();
   if (!code) return null;
 
   return {
@@ -88,13 +103,37 @@ function doGet(e) {
     var sheet = getCatalogSheet(ss);
     var values = sheet.getDataRange().getValues();
     if (!values || values.length < 2) {
-      return jsonResponse({ ok: false, error: 'Sheet is empty.' }, callback);
+      return jsonResponse({ ok: true, syncedAt: '', count: 0, products: [] }, callback);
     }
 
     var colMap = buildColumnMap(values[0]);
+    var codeCol = findColIndex(colMap, ['unique_code', 'code', 'sku', 'product_code', 'item_code'], 0);
+    var nameCol = findColIndex(colMap, ['name', 'product_name', 'title', 'item_name', 'description'], 1);
+
+    // Collect existing codes so newly added rows without a code get unique codes without collisions
+    var existingCodes = {};
+    for (var r0 = 1; r0 < values.length; r0++) {
+      var c0 = String((codeCol < values[r0].length ? values[r0][codeCol] : '') || '').trim().toUpperCase();
+      if (c0) existingCodes[c0] = true;
+    }
+
     var products = [];
     for (var r = 1; r < values.length; r++) {
-      var prod = rowToProduct(values[r], colMap);
+      var rawCode = String((codeCol < values[r].length ? values[r][codeCol] : '') || '').trim().toUpperCase();
+      var rawName = String((nameCol < values[r].length ? values[r][nameCol] : '') || '').trim();
+
+      // Skip completely blank rows (or deleted rows)
+      if (!rawCode && !rawName) continue;
+
+      // Auto-generate a permanent Unique Code if user added a new product name without a code
+      if (!rawCode && rawName) {
+        rawCode = generateNextCode(existingCodes);
+        try {
+          sheet.getRange(r + 1, codeCol + 1).setValue(rawCode);
+        } catch (_) {}
+      }
+
+      var prod = rowToProduct(values[r], colMap, rawCode);
       if (prod) products.push(prod);
     }
 
@@ -107,7 +146,7 @@ function doGet(e) {
           return jsonResponse({ ok: true, syncedAt: syncedAt, product: products[p] }, callback);
         }
       }
-      return jsonResponse({ ok: false, syncedAt: syncedAt, error: 'Product code not found: ' + requestedCode }, callback);
+      return jsonResponse({ ok: false, notFound: true, syncedAt: syncedAt, error: 'Product code not found: ' + requestedCode }, callback);
     }
 
     return jsonResponse({ ok: true, syncedAt: syncedAt, count: products.length, products: products }, callback);

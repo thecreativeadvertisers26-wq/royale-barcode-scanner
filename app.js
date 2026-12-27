@@ -206,16 +206,27 @@
       }
       state.products = data.products.map(normalizeProduct);
       rebuildIndex();
+      // Prune any selected codes that were deleted from Google Sheet
+      Array.from(state.selectedCodes).forEach(c => {
+        if (!state.byCode.has(c)) state.selectedCodes.delete(c);
+      });
+      updateSelectedCounts();
       state.isLive = true;
       state.lastSyncedAt = data.syncedAt || new Date().toLocaleTimeString();
       updateSyncBadge('live', `Live · ${state.products.length}`);
       renderCategoryPills();
       renderCatalog();
+      renderRecentChips();
       if (state.activeProduct) {
         const refreshed = state.byCode.get(state.activeProduct.code);
         if (refreshed) {
           state.activeProduct = refreshed;
           renderResult(refreshed, 'Synced live from Google Sheet');
+        } else {
+          // Product was deleted from Google Sheet
+          state.activeProduct = null;
+          $('result-content').style.display = 'none';
+          $('result-empty').style.display = 'flex';
         }
       }
       if (showFeedback) showToast(`Synced ${state.products.length} products from Google Sheet`);
@@ -268,6 +279,18 @@
           saveRecentScan(fresh.code);
           renderResult(fresh, 'Live from Google Sheet · ' + (fresh.lastUpdated || state.lastSyncedAt));
           return;
+        }
+        if (data && data.ok === false && (data.notFound || /not found/i.test(data.error || ''))) {
+          // Deleted in Google Sheet: remove from local memory & re-render catalog immediately
+          const prevLen = state.products.length;
+          state.products = state.products.filter(p => p.code !== code);
+          if (state.products.length !== prevLen) {
+            rebuildIndex();
+            renderCategoryPills();
+            renderCatalog();
+          }
+          localMatch = null;
+          state.activeProduct = null;
         }
         updateSyncBadge('live', `Live · ${state.products.length}`);
       } catch (_) {
@@ -779,6 +802,9 @@
     document.querySelectorAll('.tab-panel').forEach(panel => {
       panel.classList.toggle('active', panel.id === 'panel-' + name);
     });
+    if (name === 'catalog' && state.scriptUrl) {
+      syncAllFromSheet(false);
+    }
     if (name !== 'scanner' && state.isScanning) {
       stopCamera();
     }
@@ -820,6 +846,18 @@
     if (state.scriptUrl) {
       syncAllFromSheet(false);
     }
+
+    // Auto-sync with Google Sheet every 15s and when returning to the tab so additions/deletions reflect automatically
+    setInterval(() => {
+      if (state.scriptUrl && document.visibilityState === 'visible') {
+        syncAllFromSheet(false);
+      }
+    }, 15000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.scriptUrl) {
+        syncAllFromSheet(false);
+      }
+    });
 
     // Deep link ?code=RG-BED-001
     const urlCode = params.get('code');
