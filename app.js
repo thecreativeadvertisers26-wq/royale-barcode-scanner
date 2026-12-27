@@ -13,12 +13,17 @@
     hideBuying: 'rg_hide_buying_v1'
   };
 
-  // Build local image lookup map so bundled Samalkha photos stay visible even when Sheet Image URL is empty
+  // Build local image lookup map from bundled thumbnails (window.ROYALE_IMAGES) so Samalkha photos display even when Sheet Image URL is empty
   const localCatalog = Array.isArray(window.ROYALE_PRODUCTS) ? window.ROYALE_PRODUCTS : [];
+  const bundledImages = (window.ROYALE_IMAGES && typeof window.ROYALE_IMAGES === 'object') ? window.ROYALE_IMAGES : {};
   const localImageByCode = {};
+  Object.entries(bundledImages).forEach(([k, v]) => {
+    if (k && v) localImageByCode[String(k).trim().toUpperCase()] = v;
+  });
   localCatalog.forEach(p => {
-    if (p && p.code && p.image) {
-      localImageByCode[p.code.toUpperCase()] = p.image;
+    const code = p && p.code ? String(p.code).trim().toUpperCase() : '';
+    if (code && !localImageByCode[code] && p.image && !String(p.image).startsWith('assets/products/')) {
+      localImageByCode[code] = p.image;
     }
   });
 
@@ -70,7 +75,7 @@
   function normalizeProduct(p) {
     const code = String(p.code || '').trim().toUpperCase();
     const imgUrl = String(p.imageUrl || '').trim();
-    const fallbackImg = localImageByCode[code] || p.image || '';
+    const fallbackImg = localImageByCode[code] || (p.image && !String(p.image).startsWith('assets/products/') ? p.image : '') || '';
     return {
       code,
       name: String(p.name || '').trim() || 'Unnamed Product',
