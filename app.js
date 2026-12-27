@@ -39,6 +39,8 @@
     selectedCategory: 'All',
     statusFilter: 'all',
     searchQuery: '',
+    stickersSearch: '',
+    stickersCategory: 'All',
     selectedCodes: new Set(),
     html5Qr: null,
     isScanning: false,
@@ -216,6 +218,7 @@
       updateSyncBadge('live', `Live · ${state.products.length}`);
       renderCategoryPills();
       renderCatalog();
+      renderStickersTab();
       renderRecentChips();
       if (state.activeProduct) {
         const refreshed = state.byCode.get(state.activeProduct.code);
@@ -650,9 +653,112 @@
 
   function updateSelectedCounts() {
     const n = state.selectedCodes.size;
-    $('top-selected-count').textContent = n;
-    $('bar-selected-count').textContent = n;
-    $('sticker-bar').classList.toggle('visible', n > 0);
+    if ($('top-selected-count')) $('top-selected-count').textContent = n;
+    if ($('bar-selected-count')) $('bar-selected-count').textContent = n;
+    if ($('stickers-selected-badge')) $('stickers-selected-badge').textContent = n;
+    if ($('stickers-tab-count')) $('stickers-tab-count').textContent = n;
+    if ($('sticker-bar')) $('sticker-bar').classList.toggle('visible', n > 0);
+  }
+
+  function renderStickersCategoryDropdown() {
+    const sel = $('stickers-cat-filter');
+    if (!sel) return;
+    const cats = getCategories();
+    const cur = state.stickersCategory;
+    sel.innerHTML = cats.map(c =>
+      `<option value="${escapeHtml(c)}" ${c === cur ? 'selected' : ''}>${c === 'All' ? 'All Categories' : escapeHtml(c)}</option>`
+    ).join('');
+  }
+
+  function getFilteredStickersProducts() {
+    const q = state.stickersSearch.trim().toLowerCase();
+    return state.products.filter(p => {
+      if (state.stickersCategory !== 'All' && p.category !== state.stickersCategory) return false;
+      if (q) {
+        const hay = `${p.code} ${p.name} ${p.category} ${p.location}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderStickersTab() {
+    const grid = $('stickers-studio-grid');
+    if (!grid) return;
+    renderStickersCategoryDropdown();
+    const list = getFilteredStickersProducts();
+    const type = $('stickers-tab-type') ? $('stickers-tab-type').value : 'qr';
+
+    if (!list.length) {
+      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:48px 20px;color:var(--ink-muted);">No matching products for stickers.</div>`;
+      return;
+    }
+
+    grid.innerHTML = '';
+    list.forEach(p => {
+      const sel = state.selectedCodes.has(p.code);
+      const wrap = document.createElement('div');
+      wrap.className = 'sticker-card-wrap' + (sel ? ' selected' : '');
+      wrap.dataset.code = p.code;
+
+      const qrPayload = buildQrPayload(p.code);
+      const qrHtml = (type === 'both' || type === 'qr')
+        ? `<div class="sticker-qr">${makeQrSvg(qrPayload)}<span class="sticker-qr-badge">RG</span></div>` : '';
+      const barHtml = (type === 'both' || type === 'barcode')
+        ? `<div class="sticker-barcode"><svg class="bc-svg" data-code="${escapeHtml(p.code)}"></svg></div>` : '';
+
+      wrap.innerHTML = `
+        <input type="checkbox" class="sticker-card-check" ${sel ? 'checked' : ''} aria-label="Select sticker ${escapeHtml(p.code)}" />
+        <div class="sticker">
+          <div class="sticker-brand">
+            <span>ROYALE GROUP</span>
+            <small>${escapeHtml((p.location || 'Samalkha').toUpperCase())} SHOWROOM</small>
+          </div>
+          ${qrHtml}
+          ${barHtml}
+          <div class="sticker-code">${escapeHtml(p.code)}</div>
+          <div class="sticker-name">${escapeHtml(p.name)}</div>
+          <div class="sticker-loc">Authorized Scan Only · No Price</div>
+          <button type="button" class="btn btn-sm btn-subtle sticker-single-print" data-print-one="${escapeHtml(p.code)}">Print This Sticker</button>
+        </div>
+      `;
+
+      wrap.addEventListener('click', e => {
+        if (e.target.closest('[data-print-one]')) return;
+        const cb = wrap.querySelector('.sticker-card-check');
+        if (e.target !== cb) cb.checked = !cb.checked;
+        if (cb.checked) state.selectedCodes.add(p.code);
+        else state.selectedCodes.delete(p.code);
+        wrap.classList.toggle('selected', cb.checked);
+        renderCatalog();
+        updateSelectedCounts();
+      });
+
+      wrap.querySelector('[data-print-one]').addEventListener('click', e => {
+        e.stopPropagation();
+        const layout = $('stickers-tab-layout') ? $('stickers-tab-layout').value : 'a4';
+        if ($('sticker-type-select')) $('sticker-type-select').value = type;
+        if ($('sticker-layout-select')) $('sticker-layout-select').value = layout;
+        modalStickerCodes = [p.code];
+        printStickers();
+      });
+
+      grid.appendChild(wrap);
+    });
+
+    if (typeof JsBarcode !== 'undefined') {
+      grid.querySelectorAll('.bc-svg').forEach(svg => {
+        try {
+          JsBarcode(svg, svg.dataset.code, {
+            format: 'CODE128',
+            displayValue: false,
+            height: 40,
+            width: 1.5,
+            margin: 2
+          });
+        } catch (_) {}
+      });
+    }
   }
 
   function renderCatalog() {
@@ -802,6 +908,10 @@
     document.querySelectorAll('.tab-panel').forEach(panel => {
       panel.classList.toggle('active', panel.id === 'panel-' + name);
     });
+    if (name === 'stickers') {
+      renderStickersTab();
+      if (state.scriptUrl) syncAllFromSheet(false);
+    }
     if (name === 'catalog' && state.scriptUrl) {
       syncAllFromSheet(false);
     }
@@ -829,6 +939,7 @@
     rebuildIndex();
     renderCategoryPills();
     renderCatalog();
+    renderStickersTab();
     renderRecentChips();
 
     // Load saved Google Apps Script URL (or ?sheet= param from shared staff link)
@@ -933,6 +1044,46 @@
     });
     $('open-sticker-modal-btn').addEventListener('click', () => openStickerModal(Array.from(state.selectedCodes)));
     $('bar-print-btn').addEventListener('click', () => openStickerModal(Array.from(state.selectedCodes)));
+
+    // Dedicated Stickers Studio Tab Controls
+    $('stickers-search')?.addEventListener('input', e => {
+      state.stickersSearch = e.target.value;
+      renderStickersTab();
+    });
+    $('stickers-cat-filter')?.addEventListener('change', e => {
+      state.stickersCategory = e.target.value;
+      renderStickersTab();
+    });
+    $('stickers-tab-type')?.addEventListener('change', () => renderStickersTab());
+    $('stickers-select-all-btn')?.addEventListener('click', () => {
+      const list = getFilteredStickersProducts();
+      list.forEach(p => state.selectedCodes.add(p.code));
+      renderStickersTab();
+      renderCatalog();
+      updateSelectedCounts();
+      showToast(`Selected ${list.length} sticker(s)`);
+    });
+    $('stickers-clear-btn')?.addEventListener('click', () => {
+      state.selectedCodes.clear();
+      renderStickersTab();
+      renderCatalog();
+      updateSelectedCounts();
+    });
+    $('stickers-print-selected-btn')?.addEventListener('click', () => {
+      const codes = Array.from(state.selectedCodes);
+      if (!codes.length) {
+        showToast('Tap at least one sticker to select it first');
+        return;
+      }
+      if ($('sticker-type-select') && $('stickers-tab-type')) {
+        $('sticker-type-select').value = $('stickers-tab-type').value;
+      }
+      if ($('sticker-layout-select') && $('stickers-tab-layout')) {
+        $('sticker-layout-select').value = $('stickers-tab-layout').value;
+      }
+      modalStickerCodes = codes;
+      printStickers();
+    });
 
     // Sticker Modal
     $('close-sticker-modal-btn').addEventListener('click', () => $('sticker-modal').classList.remove('open'));

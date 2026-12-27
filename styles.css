@@ -1470,6 +1470,54 @@ button {
   .prod-info { padding: 9px 10px 11px; }
 }
 
+/* ---------- Dedicated Stickers Studio ---------- */
+.stickers-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.sticker-card-wrap {
+  position: relative;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+
+.sticker-card-wrap:hover {
+  transform: translateY(-2px);
+}
+
+.sticker-card-wrap .sticker {
+  height: 100%;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition: border-color 0.16s var(--ease), box-shadow 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.sticker-card-wrap.selected .sticker {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  box-shadow: 0 0 0 2px rgba(166, 124, 55, 0.22);
+}
+
+.sticker-card-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--gold);
+  cursor: pointer;
+  z-index: 2;
+}
+
+.sticker-single-print {
+  margin-top: 8px;
+  width: 100%;
+}
+
 /* ---------- Print Styles ---------- */
 #print-area {
   display: none;

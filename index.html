@@ -40,8 +40,13 @@
       </button>
       <button type="button" class="nav-tab" data-tab="catalog" id="tab-btn-catalog">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-        Catalog &amp; Stickers
+        Catalog
         <span class="nav-count" id="catalog-count-badge">267</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="stickers" id="tab-btn-stickers">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM17 17h4v4h-4zM14 20h1v1h-1zM20 14h1v1h-1z"/></svg>
+        Stickers
+        <span class="nav-count" id="stickers-selected-badge">0</span>
       </button>
       <button type="button" class="nav-tab" data-tab="sync" id="tab-btn-sync">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.66 0 3-4 3-9s-1.34-9-3-9m0 18c-1.66 0-3-4-3-9s1.34-9 3-9"/></svg>
@@ -165,7 +170,45 @@
       </div>
     </section>
 
-    <!-- TAB 3: SHEET SYNC -->
+    <!-- TAB 3: DEDICATED STICKERS STUDIO -->
+    <section class="tab-panel" id="panel-stickers" aria-label="Printable QR and Barcode Stickers">
+      <div class="catalog-toolbar">
+        <div class="toolbar-top">
+          <div class="search-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="stickers-search" class="text-input" placeholder="Search code or product for sticker..." />
+          </div>
+          <select id="stickers-cat-filter" class="select-input" aria-label="Filter stickers by category">
+            <option value="All">All Categories</option>
+          </select>
+          <select id="stickers-tab-type" class="select-input" aria-label="Sticker type">
+            <option value="qr" selected>QR Code Only</option>
+            <option value="both">QR + Barcode</option>
+            <option value="barcode">Barcode Only</option>
+          </select>
+          <select id="stickers-tab-layout" class="select-input" aria-label="Print paper size">
+            <option value="a4">A4 Sheet (3 per row)</option>
+            <option value="thermal">Thermal Roll (50mm × 30mm)</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:4px;">
+          <span style="font-size:0.82rem;color:var(--ink-muted);">
+            Tap any sticker to select/unselect. No prices are printed on stickers — update prices anytime in Google Sheets.
+          </span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" id="stickers-select-all-btn">Select All Shown</button>
+            <button type="button" class="btn btn-sm btn-subtle" id="stickers-clear-btn">Clear</button>
+            <button type="button" class="btn btn-sm btn-gold" id="stickers-print-selected-btn">
+              Print Selected (<span id="stickers-tab-count">0</span>)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stickers-studio-grid" id="stickers-studio-grid"></div>
+    </section>
+
+    <!-- TAB 4: SHEET SYNC -->
     <section class="tab-panel" id="panel-sync" aria-label="Google Sheet live sync settings">
       <div class="settings-grid">
         <div class="card">
